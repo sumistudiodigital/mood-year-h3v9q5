@@ -144,3 +144,5 @@ html .day.out::before,.day.off::before{display:none}
 .legendc .lg{font-size:16px}
 .legendc .lg img{width:26px;height:26px}
 .tag{letter-spacing:.18em}
+
+.soon{text-align:center;padding:18px 20px 20px}.soon h2{font-family:var(--script);font-weight:700;font-size:30px;line-height:1.1;margin:0 0 8px;color:var(--ink)}.soon p{margin:0;font-size:17px;line-height:1.45;color:var(--soft)}

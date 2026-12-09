@@ -121,6 +121,7 @@
       '<button class="icbtn" id="next" aria-label="Next month"' + (cur === 12 ? ' style="visibility:hidden"' : '') + '>' + ICON.r + '</button></div>' +
       '<p class="myear">' + y + '</p></div>';
     h += '<p class="line">' + c.line + '</p>';
+    if (TODAY < START) h += '<div class="card soon"><h2>See you on December 24</h2><p>Your mood year begins on December 24, 2026. Until then, explore the months, read the practices, and add your calendar to your home screen.</p></div>';
     h += '<div class="card legendc"><div class="legend">' +
       MOODS.map(function (mo, i) { return '<div class="lg">' + shape(i) + mo.name + '</div>'; }).join('') + '</div></div>';
     h += '<div class="card"><div class="wk">' + ['s', 'm', 't', 'w', 't', 'f', 's'].map(function (d) { return '<div>' + d + '</div>'; }).join('') + '</div><div class="days">';
@@ -134,7 +135,6 @@
       h += '<button class="' + cls + '" data-k="' + k + '"' + (canLog(k) ? '' : ' disabled') + ' aria-label="' + MNAMES[m] + ' ' + d + (v !== undefined ? ', ' + MOODS[v].name : '') + '"><span class="n">' + d + '</span>' + (v !== undefined ? shape(v, k) : '') + '</button>';
     }
     h += '</div>';
-    if (TODAY < START && cur === 0) h += '<p class="note">Your calendar begins on December 24.</p>';
     h += '</div>';
     h += '<span class="rule"></span>';
     h += '<div class="card mat"><h2 class="ptitle">' + c.title + '</h2>' +
