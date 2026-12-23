@@ -315,6 +315,21 @@
     x.textAlign = al;
   }
 
+  // Keep "today" fresh: when the calendar stays open past midnight, open the new day by itself.
+  function monthOf(k) { return k < START ? 0 : k > END ? 12 : k.slice(0, 4) === '2026' ? 0 : +k.slice(5, 7); }
+  function refreshDay() {
+    var t = todayKey();
+    if (t === TODAY) return;
+    var follow = cur === monthOf(TODAY);
+    TODAY = t;
+    if (follow) cur = monthOf(TODAY);
+    rerender();
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshDay(); });
+  window.addEventListener('pageshow', refreshDay);
+  window.addEventListener('focus', refreshDay);
+  setInterval(refreshDay, 30000);
+
   show('Month');
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !DEMO) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
