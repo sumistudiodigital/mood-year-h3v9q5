@@ -29,7 +29,7 @@
   var PROMO = {
     7: { id: '4442312261', title: 'For calmer days ahead', name: 'Emotional Reset Worksheet', text: 'Quick, guided steps to feel steady and clear.' },
     8: { id: '4622651564', title: 'Get to know your feelings', name: 'Primary & Secondary Emotions Workbook', text: 'Discover the softer feelings underneath, and what they need.' },
-    6: { id: '4455886599', title: 'A little extra connection', name: 'Loneliness Reset Workbook', text: 'Gentle prompts to feel closer to yourself and the people you love.' }
+    6: { id: '4455886599', title: 'A little extra connection', name: 'A Little Company', text: 'Tap how you feel, read a kind letter, and choose one small step.' }
   };
 
   var MLIST = [[2026, 11]];
