@@ -47,28 +47,31 @@
   }
   var TODAY = todayKey();
 
-  var data = { days: {} };
+  // days: the main color of each day. second: an optional second feeling for the same day.
+  var data = { days: {}, second: {} };
   function load() {
     try { var s = localStorage.getItem(STORE_KEY); if (s) { var o = JSON.parse(s); if (o && o.days) data = o; } } catch (e) {}
+    if (!data.second) data.second = {};
   }
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) { toast('Saving works best outside private browsing.'); }
   }
   load();
-  if (DEMO && !Object.keys(data.days).length) {
+  function seedDays() {
     var seed = 7; var rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
     var w = [3, 2, 2, 1, 3, 2, 1.3, 1.3, 0.8], tw = w.reduce(function (a, b) { return a + b; });
+    var one = function () { var r = rnd() * tw, i = 0; while (r > w[i]) { r -= w[i]; i++; } return i; };
     MLIST.forEach(function (ym) {
       var n = new Date(ym[0], ym[1] + 1, 0).getDate();
       for (var d = 1; d <= n; d++) {
         var k = key(ym[0], ym[1], d); if (k < START || k > TODAY) continue;
         if (rnd() < 0.08) continue;
-        var r = rnd() * tw, i = 0; while (r > w[i]) { r -= w[i]; i++; }
-        data.days[k] = i;
+        data.days[k] = one();
+        if (rnd() < 0.22) { var s = one(); if (s !== data.days[k]) data.second[k] = s; }
       }
     });
-    save();
   }
+  if (DEMO && !Object.keys(data.days).length) { seedDays(); save(); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   var cur = 0;
@@ -87,9 +90,9 @@
   };
 
   function canLog(k) { return k >= START && k <= END && k <= TODAY; }
-  function counts(filter) {
+  function counts(filter, both) {
     var c = [0, 0, 0, 0, 0, 0, 0, 0, 0], t = 0;
-    Object.keys(data.days).forEach(function (k) { if (filter(k)) { c[data.days[k]]++; t++; } });
+    Object.keys(data.days).forEach(function (k) { if (filter(k)) { c[data.days[k]]++; t++; if (both && data.second[k] !== undefined) c[data.second[k]]++; } });
     return { c: c, t: t };
   }
   function sumHTML(r) {
@@ -122,17 +125,19 @@
       '<p class="myear">' + y + '</p></div>';
     h += '<p class="line">' + c.line + '</p>';
     if (TODAY < START) h += '<div class="card soon"><h2>See you on December 24</h2><p>Your mood year begins on December 24, 2026. Until then, explore the months, read the practices, and add your calendar to your home screen.</p></div>';
-    h += '<div class="card legendc"><div class="legend">' +
-      MOODS.map(function (mo, i) { return '<div class="lg">' + shape(i) + mo.name + '</div>'; }).join('') + '</div></div>';
+    var open = false;
+    for (var q = 1; q <= n; q++) { var qk = key(y, m, q); if (canLog(qk) && qk !== TODAY && data.days[qk] === undefined) open = true; }
+    if (open) h += '<p class="hint">Tap any past day to add its color.</p>';
     h += '<div class="card"><div class="wk">' + ['s', 'm', 't', 'w', 't', 'f', 's'].map(function (d) { return '<div>' + d + '</div>'; }).join('') + '</div><div class="days">';
     for (var b = 0; b < first; b++) h += '<div class="day out"></div>';
     for (var d = 1; d <= n; d++) {
-      var k = key(y, m, d), v = data.days[k], cls = 'day';
+      var k = key(y, m, d), v = data.days[k], v2 = v === undefined ? undefined : data.second[k], cls = 'day';
       if (k < START) cls += ' off';
       else if (k > TODAY) cls += ' future';
+      else if (v === undefined) cls += ' open';
       if (v !== undefined) cls += ' has';
       if (k === TODAY) cls += ' today';
-      h += '<button class="' + cls + '" data-k="' + k + '"' + (canLog(k) ? '' : ' disabled') + ' aria-label="' + MNAMES[m] + ' ' + d + (v !== undefined ? ', ' + MOODS[v].name : '') + '"><span class="n">' + d + '</span>' + (v !== undefined ? shape(v, k) : '') + '</button>';
+      h += '<button class="' + cls + '" data-k="' + k + '"' + (canLog(k) ? '' : ' disabled') + ' aria-label="' + MNAMES[m] + ' ' + d + (v !== undefined ? ', ' + MOODS[v].name : '') + (v2 !== undefined ? ' and ' + MOODS[v2].name : '') + '"><span class="n">' + d + '</span>' + (v !== undefined ? shape(v, k) : '') + (v2 !== undefined ? '<span class="s2">' + shape(v2) + '</span>' : '') + '</button>';
     }
     h += '</div>';
     h += '</div>';
@@ -140,7 +145,7 @@
     h += '<div class="card mat"><h2 class="ptitle">' + c.title + '</h2>' +
       (c.breath ? '<div class="breath"><div class="bcirc"></div><span class="why">Breathe in as it grows, out as it shrinks.</span></div>' : '') +
       '<p class="ptext">' + c.practice + '</p><p class="why"><b>why it works</b><br>' + c.why + '</p><span class="tag">' + c.approach + '</span></div>';
-    var mk = y + '-' + pad(m + 1), mr = counts(function (k) { return k.slice(0, 7) === mk; });
+    var mk = y + '-' + pad(m + 1), mr = counts(function (k) { return k.slice(0, 7) === mk; }, true);
     h += '<div class="card"><p class="ctitle">This month in color</p>' + sumHTML(mr) + '</div>' + promoHTML(mr, mk);
     $('vMonth').innerHTML = h;
     $('prev').onclick = function () { if (cur > 0) { cur--; renderMonth(); scrollTo(0, 0); } };
@@ -150,24 +155,22 @@
   }
 
   function renderYear() {
-    var h = '<h1 class="ytitle">My year in color</h1><p class="ysub">2027</p><div class="card"><div class="ygrid"><div></div>';
-    MLIST.forEach(function (ym, i) { h += '<div class="h"' + (i === 0 ? ' style="opacity:.5"' : '') + '>' + (i === 0 ? 'd' : MSHORT[ym[1]].toLowerCase()) + '</div>'; });
+    var h = '<h1 class="ytitle">My year in color</h1><div class="ygrid"><div></div>';
+    MLIST.forEach(function (ym, i) { h += '<button class="h" data-m="' + i + '" aria-label="Open ' + MNAMES[ym[1]] + ' ' + ym[0] + '">' + MSHORT[ym[1]].toLowerCase() + '</button>'; });
     for (var d = 1; d <= 31; d++) {
       h += '<div class="r">' + d + '</div>';
-      MLIST.forEach(function (ym) {
-        var n = new Date(ym[0], ym[1] + 1, 0).getDate();
-        if (d > n) { h += '<div class="yc out"></div>'; return; }
-        var k = key(ym[0], ym[1], d), v = data.days[k];
-        if (k < START) { h += '<div class="yc out"></div>'; return; }
-        h += '<button class="yc' + (v !== undefined ? ' has' : '') + (k === TODAY ? ' today' : '') + '" data-k="' + k + '"' + (canLog(k) ? '' : ' disabled') + ' aria-label="' + k + '">' + (v !== undefined ? shape(v, k) : '') + '</button>';
+      MLIST.forEach(function (ym, i) {
+        var n = new Date(ym[0], ym[1] + 1, 0).getDate(), k = key(ym[0], ym[1], d), v = data.days[k];
+        if (d > n || k < START) { h += '<div class="yc out"></div>'; return; }
+        h += '<div class="yc' + (v !== undefined ? ' has' : '') + (k === TODAY ? ' today' : '') + '" data-m="' + i + '">' + (v !== undefined ? shape(v, k) : '') + '</div>';
       });
     }
-    h += '</div><p class="note">The first column is December 24–31, 2026.</p></div>';
+    h += '</div><p class="ynote">Starts December 24, 2026. Tap a month to open it.</p>';
     var all = counts(function () { return true; });
-    h += '<div class="card"><p class="ctitle">' + all.t + (all.t === 1 ? ' day' : ' days') + ' in color</p>' + sumHTML(all) + '</div>';
+    h += '<div class="card ysum"><p class="ctitle">' + all.t + (all.t === 1 ? ' day' : ' days') + ' in color</p>' + sumHTML(all) + '</div>';
     h += '<button class="btn" id="saveImg">' + ICON.img + 'save my year as a picture</button>';
     $('vYear').innerHTML = h;
-    bindDays($('vYear'));
+    $('vYear').querySelectorAll('[data-m]').forEach(function (el) { el.onclick = function () { cur = +el.dataset.m; show('Month'); }; });
     $('saveImg').onclick = saveImage;
   }
 
@@ -197,30 +200,57 @@
     });
   }
 
-  var pickKey = null;
-  function openPicker(k) {
-    pickKey = k;
+  var pickKey = null, pickSecond = false;
+  function openPicker(k, second) {
+    hideAlso();
+    pickKey = k; pickSecond = !!second;
     var dt = new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8));
+    var v = data.days[k], v2 = data.second[k];
     $('pdate').textContent = dt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-    var v = data.days[k];
-    $('pick').innerHTML = MOODS.map(function (mo, i) { return '<button data-i="' + i + '" class="' + (v === i ? 'sel' : '') + '" aria-label="' + mo.name + '">' + shape(i) + '</button>'; }).join('');
+    $('pask').textContent = second ? 'Which other feeling was here too?' : 'Think back over your whole day: morning, afternoon, evening. Which color fits most of it?';
+    $('pick').innerHTML = MOODS.map(function (mo, i) {
+      var main = second && v === i;
+      return '<button data-i="' + i + '" class="' + ((second ? v2 : v) === i ? 'sel' : '') + '"' + (main ? ' disabled' : '') + '>' + shape(i) + '<span>' + mo.name + '</span></button>';
+    }).join('');
     $('pick').querySelectorAll('button').forEach(function (b) { b.onclick = function () { choose(+b.dataset.i); }; });
-    $('clearBtn').classList.toggle('hidden', v === undefined);
+    $('clearBtn').classList.toggle('hidden', v === undefined || second);
+    $('secondBtn').classList.toggle('hidden', v === undefined || (second && v2 === undefined));
+    $('secondBtn').textContent = second ? 'Keep one color' : v2 === undefined ? 'Add a second color' : 'Change the second color';
     $('ov').classList.add('show');
   }
   function closePicker() { $('ov').classList.remove('show'); pickKey = null; }
   function choose(i) {
-    var k = pickKey; data.days[k] = i; save();
+    var k = pickKey, second = pickSecond;
+    if (k === null) return;
+    if (second) data.second[k] = i;
+    else { data.days[k] = i; if (data.second[k] === i) delete data.second[k]; }
+    save();
     $('pick').querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', +b.dataset.i === i); });
-    setTimeout(function () { closePicker(); rerender(); var el = document.querySelector('section:not(.hidden) [data-k="' + k + '"] img'); if (el) el.classList.add('pop'); }, 180);
+    setTimeout(function () {
+      closePicker(); rerender();
+      var el = document.querySelector('#vMonth [data-k="' + k + '"] ' + (second ? '.s2' : 'img')); if (el) el.classList.add('pop');
+      if (!second && data.second[k] === undefined) showAlso(k);
+    }, 180);
   }
-  $('clearBtn').onclick = function () { delete data.days[pickKey]; save(); closePicker(); rerender(); };
+  $('secondBtn').onclick = function () {
+    if (!pickSecond) { openPicker(pickKey, true); return; }
+    delete data.second[pickKey]; save(); closePicker(); rerender();
+  };
+  $('clearBtn').onclick = function () { delete data.days[pickKey]; delete data.second[pickKey]; save(); closePicker(); rerender(); };
+
+  // After the main color: a small, optional question that leaves by itself.
+  var alsoKey = null, at;
+  function showAlso(k) { alsoKey = k; $('also').classList.add('show'); clearTimeout(at); at = setTimeout(hideAlso, 12000); }
+  function hideAlso() { clearTimeout(at); $('also').classList.remove('show'); }
+  $('alsoYes').onclick = function () { openPicker(alsoKey, true); };
+  $('alsoNo').onclick = hideAlso;
   $('ov').onclick = function (e) { if (e.target === $('ov')) closePicker(); };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePicker(); });
 
   var view = 'Month';
   function rerender() { if (view === 'Month') renderMonth(); else if (view === 'Year') renderYear(); }
   function show(v) {
+    hideAlso();
     view = v;
     ['Month', 'Year', 'About'].forEach(function (x) { $('v' + x).classList.toggle('hidden', x !== v); $('t' + x).classList.toggle('on', x === v); });
     if (v === 'Month') renderMonth(); else if (v === 'Year') renderYear(); else renderAbout();
@@ -229,9 +259,16 @@
   $('tMonth').onclick = function () { show('Month'); };
   $('tYear').onclick = function () { show('Year'); };
   $('tAbout').onclick = function () { show('About'); };
+  function goToday(quiet) {
+    var el = document.querySelector('#vMonth .day.today'); if (!el) return;
+    var r = el.getBoundingClientRect(), calm = quiet || matchMedia('(prefers-reduced-motion:reduce)').matches;
+    scrollTo({ top: Math.max(0, r.top + scrollY - innerHeight * 0.55), behavior: calm ? 'auto' : 'smooth' });
+    el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+  }
   $('todayBtn').onclick = function () {
-    if (TODAY < START) cur = 0; else if (TODAY > END) cur = 12; else { var y = +TODAY.slice(0, 4); cur = y === 2026 ? 0 : +TODAY.slice(5, 7); }
-    show('Month');
+    var m = monthOf(TODAY);
+    if (view !== 'Month' || cur !== m) { cur = m; show('Month'); }
+    goToday();
   };
 
   var tt;
@@ -248,7 +285,7 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   function exportData() {
-    var out = { app: 'sumi-mood-year-2027', version: 1, saved: new Date().toISOString(), days: data.days };
+    var out = { app: 'sumi-mood-year-2027', version: 1, saved: new Date().toISOString(), days: data.days, second: data.second };
     deliver(new Blob([JSON.stringify(out)], { type: 'application/json' }), 'my-mood-year-backup-' + TODAY + '.json');
     toast('Backup saved');
   }
@@ -257,13 +294,13 @@
     var r = new FileReader();
     r.onload = function () {
       try {
-        var o = JSON.parse(r.result), days = {}, n = 0;
+        var o = JSON.parse(r.result), days = {}, second = {}, n = 0;
         if (!o || o.app !== 'sumi-mood-year-2027' || typeof o.days !== 'object') throw 0;
-        Object.keys(o.days).forEach(function (k) { var v = o.days[k]; if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= START && k <= END && v >= 0 && v <= 8 && v % 1 === 0) { days[k] = v; n++; } });
+        Object.keys(o.days).forEach(function (k) { var v = o.days[k]; if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= START && k <= END && v >= 0 && v <= 8 && v % 1 === 0) { days[k] = v; n++; var s = o.second && o.second[k]; if (s >= 0 && s <= 8 && s % 1 === 0 && s !== v) second[k] = s; } });
         $('impMsg').textContent = 'Restore ' + n + ' days from this backup? This replaces the colors on this device.';
         $('impAsk').classList.remove('hidden');
         $('impNo').onclick = function () { $('impAsk').classList.add('hidden'); };
-        $('impYes').onclick = function () { data.days = days; save(); toast(n + ' days restored'); show('Year'); };
+        $('impYes').onclick = function () { data.days = days; data.second = second; save(); toast(n + ' days restored'); show('Year'); };
       } catch (x) { toast('That file isn’t a My Mood Year backup.'); }
     };
     r.readAsText(f); e.target.value = '';
@@ -331,6 +368,11 @@
   setInterval(refreshDay, 30000);
 
   show('Month');
+  // Open on today while today still needs its color.
+  if (canLog(TODAY) && data.days[TODAY] === undefined) {
+    var openAtToday = function () { if (view === 'Month' && scrollY < 5) goToday(true); };
+    openAtToday(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(openAtToday);
+  }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !DEMO) {
     navigator.serviceWorker.register('sw.js').catch(function () {});
   }
